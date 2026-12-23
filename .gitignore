@@ -34,3 +34,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Isolated static preview deployment config and generated SDK distribution
+/preview/shared/config.mjs
+/preview/shared/supabase.js
