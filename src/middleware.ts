@@ -8,7 +8,7 @@ export async function middleware(request: NextRequest) {
   }
   if (path.startsWith('/demo/')) return NextResponse.next()
 
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  if (process.env.SPORE_TEST_BACKEND !== 'true' || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     // The sample application is a genuine offline experience, not a fake auth endpoint.
     const demo = new URL('/demo/index.html', request.url)
     if (path === '/auth') demo.hash = '/enter?next=%2F'

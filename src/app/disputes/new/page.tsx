@@ -22,24 +22,29 @@ export default function NewDisputePage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
       router.push('/auth')
+      setLoading(false)
       return
     }
 
+    if (question.trim().length < 10 || question.trim().length > 160 || !CATEGORIES.includes(category) || !(new Date(closesAt).getTime() > Date.now())) {
+      setError('Проверьте вопрос, категорию и будущую дату.')
+      setLoading(false)
+      return
+    }
+    const { error: claimError } = await supabase.rpc('claim_weekly_coins')
+    if (claimError) { setError('Не удалось подготовить профиль. Попробуйте снова.'); setLoading(false); return }
     const { data, error: insertError } = await supabase
       .from('disputes')
       .insert({
-        question,
+        question: question.trim(),
         category,
-        closes_at: closesAt,
-        author_id: user.id,
-        yes_count: 0,
-        no_count: 0,
+        closes_at: new Date(closesAt).toISOString(),
       })
       .select()
       .single()
 
     if (insertError) {
-      setError(insertError.message)
+      setError('Не удалось создать спор. Проверьте подключение и повторите.')
       setLoading(false)
       return
     }
@@ -48,7 +53,7 @@ export default function NewDisputePage() {
   }
 
   // Min date: tomorrow
-  const minDate = new Date(Date.now() + 86400000).toISOString().slice(0, 16)
+  const minDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + 60000).toISOString().slice(0, 16)
 
   return (
     <div className="max-w-lg mx-auto">
@@ -61,6 +66,7 @@ export default function NewDisputePage() {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             required
+            minLength={10} maxLength={160}
             rows={3}
             placeholder="Биткоин достигнет $200k до конца 2025 года?"
             className="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-500 resize-none"

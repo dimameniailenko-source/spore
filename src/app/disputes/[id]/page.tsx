@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { VoteSection } from './VoteSection'
 import { CommentSection } from './CommentSection'
 import { ShareButton } from './ShareButton'
@@ -24,9 +24,10 @@ export default async function DisputePage({
     supabase.auth.getUser(),
   ])
 
+  if (!authUser) redirect('/auth')
   if (!dispute) notFound()
 
-  const [{ data: existingVote }, { data: comments }, { data: userProfile }] = await Promise.all([
+  const [{ data: existingVote }, { data: comments, error: commentsError }] = await Promise.all([
     authUser
       ? supabase
           .from('votes')
@@ -40,9 +41,6 @@ export default async function DisputePage({
       .select('*, author:users(username)')
       .eq('dispute_id', id)
       .order('created_at', { ascending: false }),
-    authUser
-      ? supabase.from('users').select('balance').eq('id', authUser.id).single()
-      : Promise.resolve({ data: null }),
   ])
 
   const closesAt = new Date(dispute.closes_at)
@@ -76,10 +74,10 @@ export default async function DisputePage({
       <VoteSection
         dispute={dispute as unknown as Dispute}
         existingVote={existingVote as Vote | null}
-        userBalance={userProfile?.balance ?? null}
         userId={authUser?.id ?? null}
       />
 
+      {commentsError && <p role="alert">Не удалось загрузить комментарии.</p>}
       <CommentSection
         comments={(comments ?? []) as unknown as Comment[]}
         disputeId={id}

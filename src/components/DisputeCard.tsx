@@ -3,6 +3,7 @@ import type { Dispute } from '@/lib/types'
 
 function VoteBar({ yes, no }: { yes: number; no: number }) {
   const total = yes + no
+  if (total === 0) return <p className="mt-3 text-xs text-gray-400">Пока нет голосов</p>
   const yesPct = total === 0 ? 50 : Math.round((yes / total) * 100)
   const noPct = 100 - yesPct
 
