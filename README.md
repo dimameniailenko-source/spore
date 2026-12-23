@@ -1,36 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Spore
 
-## Getting Started
+Платформа коротких споров с ответами «Да» и «Нет». В этой ветке есть самостоятельное демо и исходный режим Next.js + Supabase.
 
-First, run the development server:
+## Посмотреть демо
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Требуется современный браузер. Без аккаунта можно посмотреть вопросы по категориям, открыть спор и прочитать обсуждение. Для действий укажите вымышленное имя: появится возможность создать спор, проголосовать один раз и написать комментарий. Есть тестовый закрытый спор и проверка даты/полей при создании.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Демо не подключается к Supabase. Данные и демопрофиль хранятся в localStorage только на этом устройстве. После выхода имя и прежние голоса сохраняются. Чтобы начать заново, очистите данные сайта. Это не настоящая аутентификация и не общая лента для нескольких устройств. Никаких реальных денег, покупок, ставок или вывода средств. В демо нет даже начисления или списания монет.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Полное приложение
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Установите Node.js 22 или 24.
+2. Запустите `npm ci`, затем `npm run dev`.
+3. Откройте http://localhost:3000. Если настройки Supabase не заданы, корень откроет демо.
+4. `npm test` проверяет правила демо. Для production-сборки выполните `npm run build` и `npm start`.
 
-## Learn More
+### Только демо
 
-To learn more about Next.js, take a look at the following resources:
+Демо не требует сборки: из корня репозитория запустите `python3 -m http.server 8000 --directory public/demo` и откройте http://localhost:8000. При размещении на сервере используйте HTTPS. Не открывайте `index.html` через `file://`: браузеры ограничивают ES-модули на этом протоколе.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Режим Supabase
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+При наличии публичных переменных `NEXT_PUBLIC_SUPABASE_URL` и `NEXT_PUBLIC_SUPABASE_ANON_KEY` приложение использует исходные страницы. Демо доступно отдельно по `/demo/index.html`. Нужен **свой тестовый** Supabase-проект с подходящей схемой и политиками доступа. Схема, миграции, ключи и данные рабочего сервиса в эту ветку не добавлялись; сервисный ключ в браузере использовать нельзя. Режим с реальными аккаунтами и многопользовательской синхронизацией не заявлен как проверенный production-релиз.
 
-## Deploy on Vercel
+## Ручная проверка
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Откройте ленту → отфильтруйте «Спорт» → создайте спор с будущим сроком → войдите под вымышленным именем, если ещё не вошли → проголосуйте → добавьте комментарий → обновите страницу. Имя автора, результат и комментарий должны сохраниться. На закрытом споре нельзя проголосовать. На новом пустом споре не показываются проценты до первого голоса.

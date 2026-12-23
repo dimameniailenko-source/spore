@@ -5,12 +5,17 @@ import { useState } from 'react'
 export function ShareButton({ disputeId }: { disputeId: string }) {
   const [copied, setCopied] = useState(false)
 
+  const [manualUrl, setManualUrl] = useState('')
+
   const handleShare = async () => {
-    const url = `https://spore.app/disputes/${disputeId}`
-    await navigator.clipboard.writeText(url)
+    const url = new URL(`/disputes/${encodeURIComponent(disputeId)}`, window.location.origin).href
+    try { await navigator.clipboard.writeText(url) } catch { setManualUrl(url); return }
+    setManualUrl('')
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
+
+  if (manualUrl) return <label className="text-sm">Скопируйте ссылку<input className="block bg-gray-800 p-1" value={manualUrl} readOnly onFocus={e => e.target.select()} /></label>
 
   return (
     <button

@@ -23,12 +23,13 @@ export default async function Home({
     query = query.eq('category', category)
   }
 
-  const { data: disputes } = await query
+  const { data: disputes, error } = await query
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold">Споры</h1>
+        <a href="/demo/index.html" className="text-sm text-green-400 underline">Попробовать демо</a>
       </div>
 
       <div className="flex gap-2 mb-6 overflow-x-auto pb-1">
@@ -47,7 +48,9 @@ export default async function Home({
         ))}
       </div>
 
-      {!disputes || disputes.length === 0 ? (
+      {error ? (
+        <p role="alert" className="p-6 rounded-xl bg-gray-900">Не удалось загрузить ленту. <a className="text-green-400 underline" href={category ? `/?category=${encodeURIComponent(category)}` : "/"}>Повторить</a></p>
+      ) : !disputes || disputes.length === 0 ? (
         <div className="text-center text-gray-500 py-20">
           Споров пока нет.{' '}
           <a href="/disputes/new" className="text-green-400 hover:underline">
