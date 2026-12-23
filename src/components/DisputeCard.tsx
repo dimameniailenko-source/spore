@@ -1,3 +1,4 @@
+import { DisputeAgreement } from './DisputeAgreement'
 import Link from 'next/link'
 import type { Dispute } from '@/lib/types'
 
@@ -51,6 +52,7 @@ export function DisputeCard({ dispute }: { dispute: Dispute }) {
         <p className="mt-2 font-medium text-gray-100 leading-snug line-clamp-2">
           {dispute.question}
         </p>
+        <DisputeAgreement dispute={dispute} compact />
         <VoteBar yes={dispute.yes_count} no={dispute.no_count} />
         <div className="mt-2 flex items-center gap-1 text-xs text-gray-500">
           <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">

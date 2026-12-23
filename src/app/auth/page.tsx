@@ -47,7 +47,7 @@ export default function AuthPage() {
       return
     }
 
-    setMessage('Проверьте почту для подтверждения.')
+    setMessage('Подтвердите почту. Если открылся localhost, вернитесь к Spore и войдите обычным способом.')
     setLoading(false)
   }
 

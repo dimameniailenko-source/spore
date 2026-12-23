@@ -1,3 +1,4 @@
+import { DisputeAgreement } from '@/components/DisputeAgreement'
 import { createClient } from '@/lib/supabase/server'
 import { notFound, redirect } from 'next/navigation'
 import { VoteSection } from './VoteSection'
@@ -71,6 +72,7 @@ export default async function DisputePage({
         </div>
       </div>
 
+      <DisputeAgreement dispute={dispute as unknown as Dispute} />
       <VoteSection
         dispute={dispute as unknown as Dispute}
         existingVote={existingVote as Vote | null}

@@ -1,4 +1,5 @@
 import {url, publishableKey} from './config.mjs';
+import {methods,sources,safeLink,normalizeCriterion} from './criterion.mjs';
 const main=document.querySelector('#app'), nav=document.querySelector('#nav'), toast=document.querySelector('#toast');
 const categories=['Политика','Спорт','Технологии','Финансы','Развлечения','Другое'];
 const supabase=globalThis.supabase.createClient(url,publishableKey,{auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -9,7 +10,7 @@ const route=()=>location.hash.slice(1)||'/';
 const safeId=x=>encodeURIComponent(x);
 const back='<a class="back" href="#/">‹ Все споры</a>';
 const errorBox='<p id="error" role="alert"></p>';
-const errorText=e=>({AUTH_REQUIRED:'Войдите в аккаунт.',INVALID_SIDE:'Выберите сторону.',DISPUTE_NOT_FOUND:'Спор не найден.',DISPUTE_CLOSED:'Голосование закрыто.',ALREADY_VOTED:'Вы уже проголосовали.',INSUFFICIENT_COINS:'Недостаточно виртуальных монет.'}[e?.message]??(e?.code==='invalid_credentials'?'Проверьте почту и пароль.':e?.code==='email_not_confirmed'?'Подтвердите почту перед входом.':'Не удалось выполнить действие. Проверьте подключение и повторите.'));
+const errorText=e=>({AUTH_REQUIRED:'Войдите в аккаунт.',INVALID_SIDE:'Выберите сторону.',DISPUTE_NOT_FOUND:'Спор не найден.',DISPUTE_CLOSED:'Голосование закрыто.',ALREADY_VOTED:'Вы уже проголосовали.',INSUFFICIENT_COINS:'Недостаточно виртуальных монет.',CRITERION_REQUIRED:'Обновите страницу и укажите критерий победы.'}[e?.message]??(e?.code==='23514'?'Проверьте критерий победы и выбранный способ определения результата.':e?.code==='invalid_credentials'?'Проверьте почту и пароль.':e?.code==='email_not_confirmed'?'Подтвердите почту перед входом.':'Не удалось выполнить действие. Проверьте подключение и повторите.'));
 const must=r=>{if(r.error)throw r.error;return r.data};
 const say=s=>{clearTimeout(toastTimer);toast.textContent=s;toastTimer=setTimeout(()=>toast.textContent='',4000)};
 const report=e=>{const el=document.querySelector('#error');if(el)el.textContent=errorText(e);else say(errorText(e))};
@@ -19,22 +20,28 @@ function drawNav(){
 }
 function meta(d){return '<div class="split meta"><span class="chip">'+E(d.category)+'</span><small>'+((new Date(d.closes_at)>new Date())?'До '+fmt(d.closes_at):'Завершён')+'</small></div>'}
 function bar(d){const y=Number(d.yes_count),n=Number(d.no_count),total=y+n,pct=total?Math.round(y/total*100):null;return '<div class="meter-area"><div class="count"><span>'+(pct===null?'Пока нет голосов':'Да · '+pct+'%')+'</span><span>'+(pct===null?'':'Нет · '+(100-pct)+'%')+'</span></div><div class="meter '+(pct===null?'empty':'')+'" aria-hidden="true"><i style="width:'+(pct??0)+'%"></i></div></div>'}
-function card(d){return '<a class="card" href="#/d/'+safeId(d.id)+'">'+meta(d)+'<h2>'+E(d.question)+'</h2>'+bar(d)+'<div class="foot"><span>Голосов: '+(Number(d.yes_count)+Number(d.no_count))+'</span><span>'+E(d.author?.username??'Участник')+'</span></div></a>'}
+function agreement(d, compact=false){
+ if(!d.victory_criterion||!Object.hasOwn(methods,d.resolution_method))return '<div class="agreement legacy">Критерий не задан · старый спор</div>';
+ const title=methods[d.resolution_method], link=safeLink(d.resolution_url);
+ let detail=d.resolution_method==='source'?E(d.resolution_source):d.resolution_method==='link'?(compact?'Ссылка':link?'<a class="source-link" href="'+E(link)+'" target="_blank" rel="noopener noreferrer">'+E(link)+'</a>':'Некорректная ссылка'):'Участники договариваются по этому критерию.';
+ return '<div class="agreement'+(compact?' compact':'')+'">'+(compact?'<small>'+E(title)+'</small>':'<h2>Критерий победы</h2><p class="note">'+E(title)+' · '+detail+'</p>')+'<p>'+E(d.victory_criterion)+'</p>'+(compact?'':'<p class="note">Правило зафиксировано при создании спора и не меняется.</p>')+'</div>';
+}
+function card(d){return '<a class="card" href="#/d/'+safeId(d.id)+'">'+meta(d)+'<h2>'+E(d.question)+'</h2>'+agreement(d,true)+bar(d)+'<div class="foot"><span>Голосов: '+(Number(d.yes_count)+Number(d.no_count))+'</span><span>'+E(d.author?.username??'Участник')+'</span></div></a>'}
 const notice='<p class="note">100 бесплатных виртуальных монет на первой активности каждой недели (понедельник, UTC). Остаток сохраняется; денежной ценности нет.</p>';
 function auth(){
- return '<section class="page"><div class="box"><span class="kicker">Spore / общий тест</span><h1>'+(signup?'Создать тестовый аккаунт':'Войти в тестовую ленту')+'</h1><p class="desc">Отдельный проект Supabase. Используйте свой тестовый аккаунт; здесь нет реальных платежей.</p><form id="auth">'+(signup?'<label>Имя в обсуждениях<input name="name" autocomplete="nickname" minlength="2" maxlength="24" required></label>':'')+'<label>Почта<input type="email" name="email" autocomplete="email" required></label><label>Пароль<input type="password" name="password" autocomplete="'+(signup?'new-password':'current-password')+'" minlength="8" required></label>'+errorBox+'<button class="primary">'+(signup?'Зарегистрироваться':'Войти')+'</button></form><p><button id="toggle-auth">'+(signup?'Уже есть аккаунт':'Создать тестовый аккаунт')+'</button></p>'+notice+'</div></section>';
+ return '<section class="page"><div class="box"><span class="kicker">Spore / общий тест</span><h1>'+(signup?'Создать тестовый аккаунт':'Войти в тестовую ленту')+'</h1><p class="desc">Отдельный проект Supabase. Используйте свой тестовый аккаунт; здесь нет реальных платежей. Если после подтверждения почты открылся localhost, вернитесь сюда и войдите обычным способом.</p><form id="auth">'+(signup?'<label>Имя в обсуждениях<input name="name" autocomplete="nickname" minlength="2" maxlength="24" required></label>':'')+'<label>Почта<input type="email" name="email" autocomplete="email" required></label><label>Пароль<input type="password" name="password" autocomplete="'+(signup?'new-password':'current-password')+'" minlength="8" required></label>'+errorBox+'<button class="primary">'+(signup?'Зарегистрироваться':'Войти')+'</button></form><p><button id="toggle-auth">'+(signup?'Уже есть аккаунт':'Создать тестовый аккаунт')+'</button></p>'+notice+'</div></section>';
 }
 function feed(list){
  return '<section class="hero"><span class="kicker">Spore / общая тестовая лента</span><h1>Есть два мнения.</h1><p class="desc">Создайте общий спор, выберите сторону и объясните свой прогноз.</p>'+notice+'<div class="hero-actions"><a class="button primary" href="#/new">Создать спор</a><button id="reload">Обновить ленту</button><span class="tag">Только тест</span></div></section><section aria-label="Лента споров"><div class="filters" aria-label="Категории">'+['Все',...categories].map(c=>'<button data-filter="'+E(c)+'" aria-pressed="'+(c===filter)+'">'+E(c)+'</button>').join('')+'</div><div class="grid">'+(list.length?list.map(card).join(''):'<div class="box">Здесь пока нет споров. <a class="status" href="#/new">Создать первый</a></div>')+'</div></section>';
 }
 function create(){
  const d=new Date(Date.now()+7*86400000), local=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
- return '<section class="page">'+back+'<span class="kicker">Новая дискуссия</span><h1>О чём поспорим?</h1><form id="create" class="box"><label>Вопрос с ответом «да» или «нет»<textarea name="question" minlength="10" maxlength="160" required></textarea></label><label>Категория<select name="category">'+categories.map(c=>'<option>'+E(c)+'</option>').join('')+'</select></label><label>Закрытие голосования<input name="close" type="datetime-local" value="'+local+'" required></label><p class="note">Спор будет виден другим вошедшим участникам тестового проекта.</p>'+errorBox+'<button class="primary">Создать спор</button></form></section>';
+ return '<section class="page">'+back+'<span class="kicker">Новая дискуссия</span><h1>О чём поспорим?</h1><form id="create" class="box"><label>Вопрос с ответом «да» или «нет»<textarea name="question" minlength="10" maxlength="160" required></textarea></label><label>Категория<select name="category">'+categories.map(c=>'<option>'+E(c)+'</option>').join('')+'</select></label><fieldset class="criteria-fields"><legend>Критерий победы</legend><p class="note">О чём договорились заранее: что точно будет считаться ответом «Да», а что — «Нет»?</p><label>Правило определения победителя<textarea name="criterion" minlength="10" maxlength="800" required placeholder="Например: Да, если на официальном сайте турнира клуб указан победителем финала до даты закрытия. Иначе — Нет."></textarea></label><label>Как проверяем результат<select name="method" id="resolution-method" required><option value="">Выберите способ</option>'+Object.entries(methods).map(([v,label])=>'<option value="'+v+'">'+E(label)+'</option>').join('')+'</select></label><div id="method-source" hidden><label>Источник (название)<input name="source" disabled list="sources" maxlength="120" placeholder="Например, FIFA"></label><datalist id="sources">'+sources.map(x=>'<option value="'+E(x)+'"></option>').join('')+'</datalist><p class="note">Выберите предложенный источник или укажите свой точный источник.</p></div><div id="method-link" hidden><label>Ссылка на источник<input name="link" disabled type="url" maxlength="1000" placeholder="https://..."></label></div><p id="method-mutual" class="note" hidden>По понятиям: участники сами договариваются о результате, руководствуясь зафиксированным правилом. Автоматического судьи сейчас нет.</p><p class="note">После создания изменить правило нельзя.</p></fieldset><label>Закрытие голосования<input name="close" type="datetime-local" value="'+local+'" required></label><p class="note">Спор будет виден другим вошедшим участникам тестового проекта.</p>'+errorBox+'<button class="primary">Создать спор</button></form></section>';
 }
 function details(d,vote,comments){
  const isOpen=new Date(d.closes_at)>new Date();
  let section=!isOpen?'<p class="closed">Голосование закрыто.</p>':vote?'<p class="status">Ваш голос: '+(vote.side==='yes'?'Да':'Нет')+'</p>':'<div class="vote"><button data-vote="yes">Да · 50 монет</button><button data-vote="no">Нет · 50 монет</button></div><p class="note">Один голос. Списание только бесплатных виртуальных монет. Без выигрышей и выплат.</p>';
- return '<section class="page">'+back+meta(d)+'<h1>'+E(d.question)+'</h1><p class="note">Автор: '+E(d.author?.username??'Участник')+'</p><button id="reload">Обновить спор</button>'+errorBox+'<section class="box"><h2>Как думают участники</h2>'+bar(d)+'<p class="note">Голосов: '+(Number(d.yes_count)+Number(d.no_count))+'</p>'+section+'</section><section class="box"><h2>Обсуждение · '+comments.length+'</h2><form id="comment"><label>Ваш аргумент<textarea name="body" maxlength="400" required></textarea></label><button>Добавить комментарий</button></form>'+(comments.length?comments.map(c=>'<div class="comment"><b>'+E(c.author?.username??'Участник')+'</b> <small>'+fmt(c.created_at)+'</small><p>'+E(c.text)+'</p></div>').join(''):'<p class="note">Пока нет комментариев.</p>')+'</section></section>';
+ return '<section class="page">'+back+meta(d)+'<h1>'+E(d.question)+'</h1><p class="note">Автор: '+E(d.author?.username??'Участник')+'</p>'+agreement(d)+'<button id="reload">Обновить спор</button>'+errorBox+'<section class="box"><h2>Как думают участники</h2>'+bar(d)+'<p class="note">Голосов: '+(Number(d.yes_count)+Number(d.no_count))+'</p>'+section+'</section><section class="box"><h2>Обсуждение · '+comments.length+'</h2><form id="comment"><label>Ваш аргумент<textarea name="body" maxlength="400" required></textarea></label><button>Добавить комментарий</button></form>'+(comments.length?comments.map(c=>'<div class="comment"><b>'+E(c.author?.username??'Участник')+'</b> <small>'+fmt(c.created_at)+'</small><p>'+E(c.text)+'</p></div>').join(''):'<p class="note">Пока нет комментариев.</p>')+'</section></section>';
 }
 async function refresh(){
  const ticket=++epoch;
@@ -77,20 +84,29 @@ document.addEventListener('click',e=>{
  if(b.id==='leave'){run(b,async()=>{must(await supabase.auth.signOut());go('/');await refresh()});return}
  if(b.dataset.vote)run(b,async()=>{must(await supabase.rpc('cast_vote',{p_dispute_id:route().slice(3),p_side:b.dataset.vote}));await refresh();say('Ваш голос учтён.')});
 });
+document.addEventListener('change',e=>{
+ if(e.target.id!=='resolution-method')return;
+ const method=e.target.value;
+ for(const value of ['source','link','mutual']){
+  const box=document.querySelector('#method-'+value);box.hidden=method!==value;
+  const input=box.querySelector('input');if(input){input.required=method===value;input.disabled=method!==value}
+ }
+});
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,v=Object.fromEntries(new FormData(f)),b=f.querySelector('button');
  run(b,async()=>{
   if(f.id==='auth'){
     if(signup){
       const {session}=must(await supabase.auth.signUp({email:v.email,password:v.password,options:{data:{username:v.name.trim()},emailRedirectTo:location.origin+'/'}}));
-      if(!session){signup=false;main.innerHTML=auth();say('Подтвердите почту и войдите.');return}
+      if(!session){signup=false;main.innerHTML=auth();say('Подтвердите почту и вернитесь сюда, чтобы войти.');return}
     }else must(await supabase.auth.signInWithPassword({email:v.email,password:v.password}));
     await refresh();say('Вы вошли.');return;
   }
   if(f.id==='create'){
     const date=new Date(v.close);if(!(date>new Date())||v.question.trim().length<10){document.querySelector('#error').textContent='Укажите вопрос и будущую дату.';return}
+    let rule;try{rule=normalizeCriterion(v)}catch(err){document.querySelector('#error').textContent=err.message;return}
     must(await supabase.rpc('claim_weekly_coins'));
-    const d=must(await supabase.from('disputes').insert({question:v.question.trim(),category:v.category,closes_at:date.toISOString()}).select('id').single());go('/d/'+d.id);say('Спор создан.');return;
+    const d=must(await supabase.from('disputes').insert({question:v.question.trim(),category:v.category,closes_at:date.toISOString(),...rule}).select('id').single());go('/d/'+d.id);say('Спор создан.');return;
   }
   if(f.id==='comment'){
     const body=v.body.trim();if(!body){document.querySelector('#error').textContent='Напишите комментарий.';return}
@@ -101,5 +117,5 @@ document.addEventListener('submit',e=>{
  });
 });
 window.addEventListener('hashchange',()=>{refresh();window.scrollTo(0,0)});
-window.addEventListener('focus',()=>{if(user&&!busy&&!document.querySelector('form :focus'))refresh()});
+window.addEventListener('focus',()=>{if(user&&!busy&&route()!=='/new'&&!document.querySelector('#comment textarea')?.value)refresh()});
 refresh();
