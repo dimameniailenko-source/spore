@@ -26,7 +26,7 @@ export function VoteSection({
   const yesPct = total === 0 ? 50 : Math.round((dispute.yes_count / total) * 100)
   const noPct = 100 - yesPct
 
-  const isExpired = new Date(dispute.closes_at) <= new Date()
+  const isExpired = !!dispute.outcome || new Date(dispute.closes_at) <= new Date()
 
   const handleVote = async (side: 'yes' | 'no') => {
     if (!userId) {

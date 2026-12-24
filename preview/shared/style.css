@@ -412,3 +412,6 @@ button:disabled {
 .criteria-fields {border:1px solid #53606d; border-radius:10px; padding: 14px; margin:16px 0}
 .criteria-fields legend {font-weight:750; padding:0 6px}
 .source-link {color:#b4d7ff; text-decoration:underline; overflow-wrap:anywhere}
+.confirm {display:flex;align-items:flex-start;gap:8px;font-size:.95rem;font-weight:600}
+.confirm input {width:18px;height:18px;flex-shrink:0;margin:3px 0}
+.result-text {white-space:pre-wrap;overflow-wrap:anywhere}

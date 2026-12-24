@@ -46,7 +46,7 @@ export function DisputeCard({ dispute }: { dispute: Dispute }) {
               ? 'bg-gray-800 text-gray-500'
               : 'bg-green-950 text-green-400'
           }`}>
-            {isExpired ? 'Закрыт' : `${daysLeft}д.`}
+            {dispute.outcome === 'cancelled' ? 'Отменён' : dispute.outcome ? 'Итог подтверждён' : isExpired ? 'Ждём итог' : `${daysLeft}д.`}
           </span>
         </div>
         <p className="mt-2 font-medium text-gray-100 leading-snug line-clamp-2">
