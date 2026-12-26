@@ -1,8 +1,10 @@
+import { DisputeAgreement } from './DisputeAgreement'
 import Link from 'next/link'
 import type { Dispute } from '@/lib/types'
 
 function VoteBar({ yes, no }: { yes: number; no: number }) {
   const total = yes + no
+  if (total === 0) return <p className="mt-3 text-xs text-gray-400">Пока нет голосов</p>
   const yesPct = total === 0 ? 50 : Math.round((yes / total) * 100)
   const noPct = 100 - yesPct
 
@@ -44,12 +46,13 @@ export function DisputeCard({ dispute }: { dispute: Dispute }) {
               ? 'bg-gray-800 text-gray-500'
               : 'bg-green-950 text-green-400'
           }`}>
-            {isExpired ? 'Закрыт' : `${daysLeft}д.`}
+            {dispute.outcome === 'cancelled' ? 'Отменён' : dispute.outcome ? 'Итог подтверждён' : isExpired ? 'Ждём итог' : `${daysLeft}д.`}
           </span>
         </div>
         <p className="mt-2 font-medium text-gray-100 leading-snug line-clamp-2">
           {dispute.question}
         </p>
+        <DisputeAgreement dispute={dispute} compact />
         <VoteBar yes={dispute.yes_count} no={dispute.no_count} />
         <div className="mt-2 flex items-center gap-1 text-xs text-gray-500">
           <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">

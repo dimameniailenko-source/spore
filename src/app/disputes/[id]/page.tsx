@@ -1,5 +1,7 @@
+import { DisputeAgreement } from '@/components/DisputeAgreement'
 import { createClient } from '@/lib/supabase/server'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
+import { ResolutionSection } from './ResolutionSection'
 import { VoteSection } from './VoteSection'
 import { CommentSection } from './CommentSection'
 import { ShareButton } from './ShareButton'
@@ -24,9 +26,10 @@ export default async function DisputePage({
     supabase.auth.getUser(),
   ])
 
+  if (!authUser) redirect('/auth')
   if (!dispute) notFound()
 
-  const [{ data: existingVote }, { data: comments }, { data: userProfile }] = await Promise.all([
+  const [{ data: existingVote }, { data: comments, error: commentsError }] = await Promise.all([
     authUser
       ? supabase
           .from('votes')
@@ -40,11 +43,10 @@ export default async function DisputePage({
       .select('*, author:users(username)')
       .eq('dispute_id', id)
       .order('created_at', { ascending: false }),
-    authUser
-      ? supabase.from('users').select('balance').eq('id', authUser.id).single()
-      : Promise.resolve({ data: null }),
   ])
 
+  const { data: moderator } = await supabase.rpc('is_moderator')
+  const { data: credit, error: creditError } = dispute.outcome ? await supabase.from('settlement_credits').select('stake,credited').eq('dispute_id',id).eq('user_id',authUser.id).maybeSingle() : {data:null,error:null}
   const closesAt = new Date(dispute.closes_at)
   const isExpired = closesAt < new Date()
 
@@ -59,8 +61,8 @@ export default async function DisputePage({
           <span className={`text-xs px-2 py-0.5 rounded-full ${
             isExpired ? 'bg-gray-800 text-gray-500' : 'bg-green-950 text-green-400'
           }`}>
-            {isExpired
-              ? 'Закрыт'
+            {dispute.outcome === 'cancelled' ? 'Отменён' : dispute.outcome ? 'Итог подтверждён' : isExpired
+              ? 'Голосование закрыто · ждём итог'
               : `до ${closesAt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })}`}
           </span>
         </div>
@@ -73,13 +75,15 @@ export default async function DisputePage({
         </div>
       </div>
 
+      <DisputeAgreement dispute={dispute as unknown as Dispute} />
       <VoteSection
         dispute={dispute as unknown as Dispute}
         existingVote={existingVote as Vote | null}
-        userBalance={userProfile?.balance ?? null}
         userId={authUser?.id ?? null}
       />
 
+      <ResolutionSection dispute={dispute as unknown as Dispute} credit={credit} creditError={!!creditError} moderator={moderator===true} userId={authUser.id} voted={!!existingVote} />
+      {commentsError && <p role="alert">Не удалось загрузить комментарии.</p>}
       <CommentSection
         comments={(comments ?? []) as unknown as Comment[]}
         disputeId={id}

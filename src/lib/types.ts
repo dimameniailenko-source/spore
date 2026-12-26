@@ -1,3 +1,5 @@
+import type { ResolutionMethod } from './criterion'
+
 export type User = {
   id: string
   username: string
@@ -7,6 +9,17 @@ export type User = {
 export type Dispute = {
   id: string
   question: string
+  victory_criterion?: string | null
+  resolution_method?: ResolutionMethod | null
+  resolution_source?: string | null
+  resolution_url?: string | null
+  outcome?: "yes" | "no" | "cancelled" | null
+  settled_at?: string | null
+  settlement_explanation?: string | null
+  settlement_evidence_url?: string | null
+  settlement_reason?: string | null
+  settlement_pool?: number | null
+  settlement_winners?: number | null
   category: string
   closes_at: string
   author_id: string

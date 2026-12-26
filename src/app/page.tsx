@@ -14,6 +14,8 @@ export default async function Home({
   const { category } = await searchParams
   const supabase = await createClient()
 
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return <section className="space-y-4"><h1 className="text-3xl font-bold">Spore — тестовая лента</h1><p>Войдите в тестовый аккаунт, чтобы открыть общие споры.</p><a href="/auth" className="block text-green-400 underline">Войти</a><a href="/demo/index.html" className="block text-green-400 underline">Попробовать автономное демо</a></section>
   let query = supabase
     .from('disputes')
     .select('*, author:users(username)')

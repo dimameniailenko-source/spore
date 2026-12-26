@@ -20,7 +20,7 @@ export default function AuthPage() {
     setMessage('')
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
-      setMessage(error.message)
+      setMessage('Не удалось войти или зарегистрироваться. Проверьте данные и подтверждение почты.')
     } else {
       router.push('/')
       router.refresh()
@@ -33,27 +33,21 @@ export default function AuthPage() {
     setLoading(true)
     setMessage('')
 
-    const { data, error } = await supabase.auth.signUp({ email, password })
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: {username: username.trim()}, emailRedirectTo: new URL('/auth/callback', window.location.origin).href } })
     if (error) {
-      setMessage(error.message)
+      setMessage('Не удалось войти или зарегистрироваться. Проверьте данные и подтверждение почты.')
       setLoading(false)
       return
     }
 
-    if (data.user) {
-      const { error: profileError } = await supabase.from('users').insert({
-        id: data.user.id,
-        username: username || email.split('@')[0],
-        balance: 1000,
-      })
-      if (profileError) {
-        setMessage(profileError.message)
-        setLoading(false)
-        return
-      }
+    if (data.session) {
+      router.push('/')
+      router.refresh()
+      setLoading(false)
+      return
     }
 
-    setMessage('Проверьте почту для подтверждения.')
+    setMessage('Подтвердите почту. Если открылся localhost, вернитесь к Spore и войдите обычным способом.')
     setLoading(false)
   }
 
@@ -64,6 +58,7 @@ export default function AuthPage() {
           {mode === 'login' ? 'Вход' : 'Регистрация'}
         </h1>
 
+        <p className="mb-4 text-sm text-gray-400">Тестовый аккаунт. Только виртуальные монеты, без платежей.</p>
         <form onSubmit={mode === 'login' ? handleLogin : handleRegister} className="space-y-4">
           {mode === 'register' && (
             <div>
@@ -72,6 +67,7 @@ export default function AuthPage() {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
+                required minLength={2} maxLength={24}
                 placeholder="sporeman"
                 className="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-500"
               />
@@ -95,6 +91,7 @@ export default function AuthPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              minLength={8}
               placeholder="••••••••"
               className="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-green-500"
             />

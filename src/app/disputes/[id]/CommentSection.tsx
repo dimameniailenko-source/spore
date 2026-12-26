@@ -25,6 +25,7 @@ export function CommentSection({
   userId: string | null
 }) {
   const [text, setText] = useState('')
+  const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const router = useRouter()
   const supabase = createClient()
@@ -34,14 +35,16 @@ export function CommentSection({
     if (!userId) { router.push('/auth'); return }
     if (!text.trim()) return
     setLoading(true)
-    await supabase.from('comments').insert({
-      user_id: userId,
-      dispute_id: disputeId,
-      text: text.trim(),
-    })
-    setText('')
-    setLoading(false)
-    router.refresh()
+    setMessage('')
+    try {
+      const {error: claimError} = await supabase.rpc('claim_weekly_coins')
+      if (claimError) {setMessage('Не удалось подготовить профиль.'); return}
+      const {error} = await supabase.from('comments').insert({dispute_id: disputeId, text: text.trim()})
+      if (error) {setMessage('Не удалось отправить комментарий. Попробуйте снова.'); return}
+      setText('')
+      router.refresh()
+    } catch {setMessage('Не удалось отправить комментарий. Проверьте подключение.')}
+    finally {setLoading(false)}
   }
 
   return (
@@ -53,6 +56,7 @@ export function CommentSection({
       {userId ? (
         <form onSubmit={handleSubmit} className="mb-5 flex gap-2">
           <input
+            maxLength={400} aria-label="Ваш комментарий"
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Ваш комментарий..."
@@ -72,6 +76,7 @@ export function CommentSection({
         </p>
       )}
 
+      {message && <p role="alert" className="text-red-400 mb-3">{message}</p>}
       {comments.length === 0 ? (
         <p className="text-gray-500 text-sm text-center py-8">Комментариев нет. Будьте первым!</p>
       ) : (
